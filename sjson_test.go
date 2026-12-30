@@ -485,3 +485,30 @@ func TestIssue102(t *testing.T) {
 	out, err = SetBytesOptions([]byte(`{"name":"0123456789"}`), "name", "a\nb", &opts)
 	assert(string(out) == `{"name":"a\nb"}` && err == nil)
 }
+
+func TestEmptyPathSegments(t *testing.T) {
+	t.Run("empty input", func(t *testing.T) {
+		testRaw(t, setString, `{"":"hello"}`, ``, ``, "hello")
+	})
+	t.Run("nested empty key", func(t *testing.T) {
+		testRaw(t, setInt, `{"a":{"":{"b":1}}}`, `{}`, `a..b`, 1)
+	})
+	t.Run("empty object key", func(t *testing.T) {
+		testRaw(t, setInt, `{"":9}`, `{}`, ``, 9)
+	})
+	t.Run("empty array index", func(t *testing.T) {
+		got, err := Set(`[1,2]`, ``, 9)
+		if err == nil || got != `[1,2]` {
+			t.Fatalf("expected unchanged array and error, got %q, %v", got, err)
+		}
+		gotBytes, err := SetBytes([]byte(`[1,2]`), ``, 9)
+		if err == nil || string(gotBytes) != `[1,2]` {
+			t.Fatalf("expected unchanged array and error, got %q, %v", gotBytes, err)
+		}
+	})
+	t.Run("numeric paths still create arrays", func(t *testing.T) {
+		testRaw(t, setInt, `[9]`, ``, `0`, 9)
+		testRaw(t, setInt, `{"a":[9]}`, `{}`, `a.0`, 9)
+		testRaw(t, setInt, `[1,2,9]`, `[1,2]`, `-1`, 9)
+	})
+}
